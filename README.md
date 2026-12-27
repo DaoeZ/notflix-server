@@ -9,11 +9,10 @@ This repository only holds the downloads. It is a test version, and it comes wit
 | Your computer | File |
 | --- | --- |
 | Windows, 64-bit | `Notflix-Server-win-x64.exe` |
+| Mac with an Apple chip (M1 or later) | `Notflix-Server-macos-arm64.zip` |
 | Mac with an Intel processor | `Notflix-Server-macos-x64.zip` |
 | Linux, 64-bit | `Notflix-Server-linux-x64.tar.gz` |
 | Linux, ARM64 | `Notflix-Server-linux-arm64.tar.gz` |
-
-The version for Macs with an Apple chip isn't out yet.
 
 - The files aren't signed, so Windows and Mac will warn you the first time.
 - Use Chrome, Edge, Brave or Firefox. Safari can't connect to Notflix Server.
@@ -30,7 +29,6 @@ Este repositorio solo guarda las descargas. Es una versión de prueba y no trae 
 
 **[Descargar la última versión](https://github.com/DaoeZ/notflix-server/releases/latest)** · [Cómo se instala](https://daoez.github.io/download/) · [Avisar de un fallo](https://www.reddit.com/r/NotflixTV/)
 
-- La versión para Mac con chip de Apple todavía no ha salido.
 - Los archivos no están firmados, así que Windows y Mac avisarán la primera vez.
 - Usa Chrome, Edge, Brave o Firefox. Safari no puede conectar con Notflix Server.
 - Con torrents, otras personas del mismo torrent pueden ver tu dirección IP.

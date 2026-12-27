@@ -6,10 +6,14 @@ Notflix Server runs these programs, which are included in the downloads unmodifi
 
 FFmpeg is licensed under the GNU General Public License, version 3 or later, in the builds used here. The full text is in [GPL-3.0.txt](GPL-3.0.txt). FFmpeg is a project of the [FFmpeg developers](https://ffmpeg.org/), who don't endorse Notflix.
 
+Each download has a `licenses` folder with the exact FFmpeg version inside it and the links to its source code. (On Mac: `Notflix Server.app/Contents/Resources/licenses`.)
+
 | Files | Build | Source code |
 | --- | --- | --- |
 | Windows, Linux 64-bit, Linux ARM64 | [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), `N-130956-g65a7c554fe-20261226` | [FFmpeg at commit 65a7c554fe](https://github.com/FFmpeg/FFmpeg/commit/65a7c554fe) and the [build scripts](https://github.com/BtbN/FFmpeg-Builds), which list every library and its source |
-| Mac, Intel | [evermeet.cx](https://evermeet.cx/ffmpeg/), `6.1.1-tessus`, taken from [ffmpeg-static b6.1.1](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1) | [ffmpeg-6.1.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz) |
+| Mac, Apple chip and Intel | [Martin Riedl's builds](https://ffmpeg.martin-riedl.de/), `9.1` | [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) and the [build scripts](https://git.martin-riedl.de/ffmpeg/build-script) |
+
+Version 1.2.0 for Mac with an Intel processor used `6.1.1-tessus` from [evermeet.cx](https://evermeet.cx/ffmpeg/). Its source code is [ffmpeg-6.1.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz). The other 1.2.0 files used [FFmpeg at commit 65a7c554fe](https://github.com/FFmpeg/FFmpeg/commit/65a7c554fe).
 
 If you can't get the source code from one of these links, open an issue here and we will help you get it.
 
