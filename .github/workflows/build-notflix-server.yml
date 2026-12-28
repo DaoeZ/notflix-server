@@ -1,0 +1,236 @@
+# Runs in the public repository DaoeZ/notflix-server, where GitHub Actions is free.
+# Before each version, run the tests here and copy there: this file, server/, functions/ (only what
+# server/index.js imports), service/, the build scripts, package.json and package-lock.json.
+# It only builds. Check the packages, then publish the release by hand.
+name: Build Notflix Server
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows x64 (Single EXE)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Download real static Windows x64 FFmpeg (BtbN GPL)
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\ffmpeg-win64.zip"
+          $dir = "$env:RUNNER_TEMP\ffmpeg-win64"
+          curl.exe -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -o $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $ff = (Get-ChildItem -Path $dir -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1).FullName
+          $fp = (Get-ChildItem -Path $dir -Recurse -Filter "ffprobe.exe" | Select-Object -First 1).FullName
+          if (-not $ff -or -not $fp) { throw "Static ffmpeg.exe/ffprobe.exe not found in archive" }
+          if ((Get-Item $ff).Length -lt 20MB -or (Get-Item $fp).Length -lt 20MB) { throw "Unexpected tiny ffmpeg binary" }
+          "FFMPEG_BIN=$ff" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "FFPROBE_BIN=$fp" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & $ff -version | Select-Object -First 2
+      - name: Build single-file Notflix Server.exe
+        shell: pwsh
+        run: npm.cmd run build:service
+      - name: Verify bundle size, rename artifact & compute SHA-256
+        shell: pwsh
+        run: |
+          $exe = "dist-service/Notflix Server.exe"
+          $sizeMb = [Math]::Round((Get-Item $exe).Length / 1MB, 1)
+          Write-Host "Built Notflix Server.exe ($sizeMb MB)"
+          if ((Get-Item $exe).Length -lt 60MB) { throw "Single EXE unexpectedly small ($sizeMb MB)" }
+          Copy-Item $exe "dist-service/Notflix-Server-win-x64.exe"
+          $hash = (Get-FileHash "dist-service/Notflix-Server-win-x64.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Notflix-Server-win-x64.exe" | Out-File -Encoding ascii "dist-service/Notflix-Server-win-x64.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notflix-server-win-x64
+          path: |
+            dist-service/Notflix-Server-win-x64.exe
+            dist-service/Notflix-Server-win-x64.sha256
+
+  build-macos:
+    name: Build macOS (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pinned GPL builds. Don't use ffmpeg-static here: its Apple Silicon binaries are --enable-nonfree.
+          - target: macos-arm64
+            node_arch: arm64
+            ffmpeg_build: arm64/1795207104_9.1
+            ffmpeg_sha: 1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1
+            ffprobe_sha: 6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd
+          - target: macos-x64
+            node_arch: x64
+            ffmpeg_build: amd64/1795212433_9.1
+            ffmpeg_sha: 35b3d82cccc2c1d644d49d15f5e57eb913a08ef68f798042c90eecec62c51f1e
+            ffprobe_sha: 41ca7b7cba7992e33f1da3f1bf54db8ec103a4d387b1bfac3162062e8b1074ad
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Download standalone Node.js & static macOS FFmpeg (${{ matrix.node_arch }})
+        run: |
+          set -euo pipefail
+          BIN_TMP="$RUNNER_TEMP/notflix-bins-${{ matrix.target }}"
+          mkdir -p "$BIN_TMP"
+          NODE_VER="$(node -v)"
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-darwin-${{ matrix.node_arch }}.tar.gz" -o "$BIN_TMP/node.tar.gz"
+          tar -xzf "$BIN_TMP/node.tar.gz" -C "$BIN_TMP"
+          cp "$BIN_TMP/node-${NODE_VER}-darwin-${{ matrix.node_arch }}/bin/node" "$BIN_TMP/node"
+          for TOOL in ffmpeg ffprobe; do
+            curl -fsSL "https://ffmpeg.martin-riedl.de/download/macos/${{ matrix.ffmpeg_build }}/$TOOL.zip" -o "$BIN_TMP/$TOOL.zip"
+          done
+          echo "${{ matrix.ffmpeg_sha }}  $BIN_TMP/ffmpeg.zip" | shasum -a 256 -c -
+          echo "${{ matrix.ffprobe_sha }}  $BIN_TMP/ffprobe.zip" | shasum -a 256 -c -
+          unzip -oq "$BIN_TMP/ffmpeg.zip" ffmpeg -d "$BIN_TMP"
+          unzip -oq "$BIN_TMP/ffprobe.zip" ffprobe -d "$BIN_TMP"
+          chmod +x "$BIN_TMP/node" "$BIN_TMP/ffmpeg" "$BIN_TMP/ffprobe"
+          ls -lh "$BIN_TMP/node" "$BIN_TMP/ffmpeg" "$BIN_TMP/ffprobe"
+          if [ "${{ matrix.node_arch }}" = "arm64" ]; then
+            "$BIN_TMP/node" -v
+            "$BIN_TMP/ffmpeg" -version | head -n 2
+            "$BIN_TMP/ffprobe" -version | head -n 2
+          fi
+      - name: Build macOS .app bundle
+        run: |
+          BIN_TMP="$RUNNER_TEMP/notflix-bins-${{ matrix.target }}"
+          node scripts/build-server-cross.mjs \
+            --target=${{ matrix.target }} \
+            --node-bin="$BIN_TMP/node" \
+            --ffmpeg-bin="$BIN_TMP/ffmpeg" \
+            --ffprobe-bin="$BIN_TMP/ffprobe"
+      - name: Native smoke test (macos-arm64)
+        if: ${{ matrix.target == 'macos-arm64' }}
+        run: |
+          set -euo pipefail
+          RES="$PWD/dist-service/NotflixServer-macos-arm64/Notflix Server.app/Contents/Resources"
+          export PATH="$RES/bin:$PATH"
+          # FFmpeg 9 checks certificates by default and this build has none, so the engine must be able to pass -ca_file.
+          TLS_HELP="$(ffmpeg -hide_banner -h protocol=tls)"
+          grep -q ca_file <<<"$TLS_HELP"
+          ffmpeg -v error -f lavfi -i "testsrc2=d=1,format=yuv420p10,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv" -f lavfi -i sine=d=1 \
+            -vf "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p" \
+            -c:v libx264 -c:a aac "$RUNNER_TEMP/smoke.mp4" -y
+          ffprobe -v error -show_entries stream=codec_name "$RUNNER_TEMP/smoke.mp4"
+          PORT=3199 "$RES/bin/node" "$RES/engine/notflix-engine.mjs" &
+          ENGINE_PID=$!
+          trap 'kill $ENGINE_PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:3199/api/health" | grep -q '"ok":true'; then
+              echo "macOS arm64 engine health check PASSED"
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "macOS arm64 engine health check FAILED" >&2
+          exit 1
+      - name: Optional Developer ID signing (when configured)
+        if: ${{ env.APPLE_SIGN_IDENTITY != '' }}
+        env:
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+        run: |
+          codesign --deep --force --options runtime --sign "$APPLE_SIGN_IDENTITY" \
+            "dist-service/NotflixServer-${{ matrix.target }}/Notflix Server.app"
+      - name: Pack macOS ZIP & SHA-256
+        run: |
+          cd "dist-service/NotflixServer-${{ matrix.target }}"
+          ditto -c -k --sequesterRsrc --keepParent . "../Notflix-Server-${{ matrix.target }}.zip"
+          cd ..
+          ls -lh "Notflix-Server-${{ matrix.target }}.zip"
+          shasum -a 256 "Notflix-Server-${{ matrix.target }}.zip" > "Notflix-Server-${{ matrix.target }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notflix-server-${{ matrix.target }}
+          path: |
+            dist-service/Notflix-Server-${{ matrix.target }}.zip
+            dist-service/Notflix-Server-${{ matrix.target }}.sha256
+
+  build-linux:
+    name: Build Linux (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            node_arch: x64
+            btbn_arch: linux64
+          - target: linux-arm64
+            node_arch: arm64
+            btbn_arch: linuxarm64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Download standalone Node.js & static Linux FFmpeg (${{ matrix.target }})
+        run: |
+          set -euo pipefail
+          BIN_TMP="$RUNNER_TEMP/notflix-bins-${{ matrix.target }}"
+          mkdir -p "$BIN_TMP/ffmpeg-extract"
+          NODE_VER="$(node -v)"
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-linux-${{ matrix.node_arch }}.tar.xz" -o "$BIN_TMP/node.tar.xz"
+          tar -xJf "$BIN_TMP/node.tar.xz" -C "$BIN_TMP"
+          cp "$BIN_TMP/node-${NODE_VER}-linux-${{ matrix.node_arch }}/bin/node" "$BIN_TMP/node"
+          curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-${{ matrix.btbn_arch }}-gpl.tar.xz" -o "$BIN_TMP/ffmpeg.tar.xz"
+          tar -xJf "$BIN_TMP/ffmpeg.tar.xz" -C "$BIN_TMP/ffmpeg-extract"
+          FF_BIN="$(find "$BIN_TMP/ffmpeg-extract" -type f -name ffmpeg | head -n 1)"
+          FP_BIN="$(find "$BIN_TMP/ffmpeg-extract" -type f -name ffprobe | head -n 1)"
+          cp "$FF_BIN" "$BIN_TMP/ffmpeg"
+          cp "$FP_BIN" "$BIN_TMP/ffprobe"
+          chmod +x "$BIN_TMP/node" "$BIN_TMP/ffmpeg" "$BIN_TMP/ffprobe"
+          ls -lh "$BIN_TMP/node" "$BIN_TMP/ffmpeg" "$BIN_TMP/ffprobe"
+      - name: Build Linux portable bundle
+        run: |
+          BIN_TMP="$RUNNER_TEMP/notflix-bins-${{ matrix.target }}"
+          node scripts/build-server-cross.mjs \
+            --target=${{ matrix.target }} \
+            --node-bin="$BIN_TMP/node" \
+            --ffmpeg-bin="$BIN_TMP/ffmpeg" \
+            --ffprobe-bin="$BIN_TMP/ffprobe"
+      - name: Native smoke test (linux-x64)
+        if: ${{ matrix.target == 'linux-x64' }}
+        run: |
+          set -euo pipefail
+          PKG="dist-service/NotflixServer-linux-x64"
+          "$PKG/bin/node" -v
+          "$PKG/bin/ffmpeg" -version | head -n 2
+          "$PKG/bin/ffprobe" -version | head -n 2
+          PORT=3199 PATH="$PWD/$PKG/bin:$PATH" "$PKG/bin/node" "$PKG/engine/notflix-engine.mjs" &
+          ENGINE_PID=$!
+          trap 'kill $ENGINE_PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:3199/api/health" | grep -q '"ok":true'; then
+              echo "Linux x64 engine health check PASSED"
+              exit 0
+            fi
+            sleep 0.25
+          done
+          echo "Linux x64 engine health check FAILED" >&2
+          exit 1
+      - name: Pack tar.gz & SHA-256
+        run: |
+          cd dist-service
+          tar -czf "Notflix-Server-${{ matrix.target }}.tar.gz" "NotflixServer-${{ matrix.target }}"
+          ls -lh "Notflix-Server-${{ matrix.target }}.tar.gz"
+          sha256sum "Notflix-Server-${{ matrix.target }}.tar.gz" > "Notflix-Server-${{ matrix.target }}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notflix-server-${{ matrix.target }}
+          path: |
+            dist-service/Notflix-Server-${{ matrix.target }}.tar.gz
+            dist-service/Notflix-Server-${{ matrix.target }}.sha256
