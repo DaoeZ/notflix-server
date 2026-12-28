@@ -10,10 +10,10 @@ Each download has a `licenses` folder with the exact FFmpeg version inside it an
 
 | Files | Build | Source code |
 | --- | --- | --- |
-| Windows, Linux 64-bit, Linux ARM64 | [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), `N-130976-g4bb3912254-20261227` | [FFmpeg at commit 4bb3912254](https://github.com/FFmpeg/FFmpeg/commit/4bb3912254) and the [build scripts](https://github.com/BtbN/FFmpeg-Builds), which list every library and its source |
+| Windows, Linux 64-bit, Linux ARM64 | [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), `N-131011-gd65878e7c9-20261228` | [FFmpeg at commit d65878e7c9](https://github.com/FFmpeg/FFmpeg/commit/d65878e7c9) and the [build scripts](https://github.com/BtbN/FFmpeg-Builds), which list every library and its source |
 | Mac, Apple chip and Intel | [Martin Riedl's builds](https://ffmpeg.martin-riedl.de/), `9.1` | [ffmpeg-9.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) and the [build scripts](https://git.martin-riedl.de/ffmpeg/build-script) |
 
-Version 1.2.0 for Mac with an Intel processor used `6.1.1-tessus` from [evermeet.cx](https://evermeet.cx/ffmpeg/). Its source code is [ffmpeg-6.1.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz). The other 1.2.0 files, and the 1.2.1 files for Windows and Linux, used [FFmpeg at commit 65a7c554fe](https://github.com/FFmpeg/FFmpeg/commit/65a7c554fe).
+Version 1.2.0 for Mac with an Intel processor used `6.1.1-tessus` from [evermeet.cx](https://evermeet.cx/ffmpeg/). Its source code is [ffmpeg-6.1.1.tar.xz](https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz). The other 1.2.0 files, and the 1.2.1 files for Windows and Linux, used [FFmpeg at commit 65a7c554fe](https://github.com/FFmpeg/FFmpeg/commit/65a7c554fe). The 1.2.2 files for Windows and Linux used [FFmpeg at commit 4bb3912254](https://github.com/FFmpeg/FFmpeg/commit/4bb3912254).
 
 If you can't get the source code from one of these links, open an issue here and we will help you get it.
 
