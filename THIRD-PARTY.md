@@ -24,3 +24,7 @@ If you can't get the source code from one of these links, open an issue here and
 ## WebTorrent and other packages
 
 [WebTorrent](https://github.com/webtorrent/webtorrent) is under the MIT license. It and the packages it needs are in the `node_modules` folder of each download, with their own license files.
+
+## QuickJS and the packages inside the program
+
+Since version 1.2.4, plugins run inside [QuickJS](https://bellard.org/quickjs/), under the MIT license. Its license, and those of the packages built into the program, are in `PACKAGES.txt`, in the `licenses` folder of each download.
