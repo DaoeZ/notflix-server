@@ -154,9 +154,9 @@ async function buildMacosBundle(opts) {
   <key>CFBundleIdentifier</key>
   <string>app.daoez.notflix.server</string>
   <key>CFBundleVersion</key>
-  <string>1.2.5</string>
+  <string>1.2.6</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.5</string>
+  <string>1.2.6</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleExecutable</key>
@@ -204,6 +204,8 @@ fi
 
 export PORT
 export NOTFLIX_WEB_URL="$WEB_URL"
+export NOTFLIX_UPDATE_TARGET="${opts.target}"
+export NOTFLIX_UPDATE_DIR="$DATA_DIR/update"
 cd "$ENGINE_DIR"
 nohup "$NODE_BIN" "$ENGINE_DIR/notflix-engine.mjs" >>"$LOG_FILE" 2>&1 &
 ENGINE_PID=$!
@@ -275,6 +277,7 @@ echo "Notflix Server LaunchAgent installed."
     '   Safari blocks HTTPS -> http://127.0.0.1 loopback connections due to WebKit mixed-content rules.',
     '5. To stop Notflix Server completely, run Stop-Notflix-Server.command.',
     '6. Licenses (FFmpeg and others): Notflix Server.app/Contents/Resources/licenses',
+    '7. New versions install themselves when nothing is playing, once the app is in a folder you can write to.',
   ].join('\n') + '\n';
   fs.writeFileSync(path.join(pkgRoot, 'README-macOS.txt'), readme, 'utf8');
 
@@ -316,6 +319,8 @@ WEB_URL="\${NOTFLIX_WEB_URL:-https://daoez-stream.vercel.app}"
 
 mkdir -p "$STATE_DIR"
 export PATH="$BIN_DIR:$PATH"
+export NOTFLIX_UPDATE_TARGET="${opts.target}"
+export NOTFLIX_UPDATE_DIR="$STATE_DIR/update"
 
 NODE_BIN="$BIN_DIR/node"
 if [ ! -x "$NODE_BIN" ]; then
@@ -422,6 +427,7 @@ echo "Removed systemd user service: notflix-server.service"
     '3. Optional autostart (systemd): run ./install-systemd-user.sh',
     '4. Hardware acceleration uses NVENC, VAAPI (/dev/dri/renderD128), QSV, or CPU fallback automatically.',
     '   For VAAPI on Intel/AMD GPUs, ensure your user belongs to the "render" or "video" group.',
+    '5. New versions install themselves when nothing is playing, if you can write to this folder.',
   ].join('\n') + '\n';
   fs.writeFileSync(path.join(pkgRoot, 'README-Linux.txt'), readme, 'utf8');
 

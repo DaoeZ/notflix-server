@@ -5,6 +5,7 @@ import { createTmdbCache, tmdbCacheKey } from './tmdbCache.js';
 import { createMediaRelay } from './mediaRelay.js';
 import { createPluginHost } from './pluginHost.js';
 import { previewSegment } from './previewSegment.js';
+import { startSelfUpdate } from './selfUpdate.js';
 import { onRequestGet as matchRelayGet, onRequestPost as matchRelayPost } from '../functions/api/match.js';
 import { onRequestPost as simklPost } from '../functions/api/simkl/[[action]].js';
 import { extractYoutubeTrailerNative, warmYoutubeConfig } from './youtubeTrailer.js';
@@ -79,6 +80,7 @@ const HLS_ROOT = resolveWritableWorkDir('notflix-web-hls');
 const P2P_ROOT = resolveWritableWorkDir('notflix-web-p2p');
 const THUMBS_ROOT = resolveWritableWorkDir('notflix-web-thumbs');
 const PORT = Number(process.env.PORT || 3100);
+const SERVER_VERSION = '1.2.6';
 const SERVER_START_MS = Date.now();
 const APP_CSP_HEADER =
   "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob:; media-src 'self' https: http: blob: data:; font-src 'self' data:; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; connect-src 'self' https: http: wss: ws: blob:;";
@@ -237,6 +239,19 @@ app.use((req, res, next) => {
   }
   next();
 });
+// When the engine was last used, so an update never cuts a video. The tray and the web poll /api/health all the time.
+let requestsInFlight = 0;
+let lastUsedAt = Date.now();
+app.use((req, res, next) => {
+  if (req.path !== '/api/health') {
+    requestsInFlight++;
+    res.once('close', () => {
+      requestsInFlight--;
+      lastUsedAt = Date.now();
+    });
+  }
+  next();
+});
 app.use(
   cors({
     origin: (origin, cb) => cb(null, isAllowedCorsOrigin(origin)),
@@ -361,7 +376,8 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     appName: 'Notflix Server',
-    version: '1.2.5',
+    version: SERVER_VERSION,
+    updateBlocked: selfUpdate.blocked(),
     engine: 'notflix-local',
     platform: process.platform,
     arch: process.arch,
@@ -2169,7 +2185,7 @@ const server = app.listen(PORT, '127.0.0.1', () => {
 });
 
 let isShuttingDown = false;
-function gracefulShutdown(exitCode = 0) {
+function gracefulShutdown(exitCode = 0, restart = null) {
   if (isShuttingDown) return;
   isShuttingDown = true;
   clearInterval(orphanSweepInterval);
@@ -2179,6 +2195,8 @@ function gracefulShutdown(exitCode = 0) {
   try { wtClient?.destroy(); } catch {}
   try { sweepOrphanDirs(HLS_ROOT); } catch {}
   try { sweepOrphanDirs(P2P_ROOT); } catch {}
+  // An update that already replaced the files starts them in this same process
+  try { restart?.(); } catch {}
   const forceExit = setTimeout(() => {
     process.exit(exitCode);
   }, 800);
@@ -2192,6 +2210,16 @@ function gracefulShutdown(exitCode = 0) {
     process.exit(exitCode);
   }
 }
+
+const selfUpdate = startSelfUpdate({
+  version: SERVER_VERSION,
+  isIdle: () =>
+    requestsInFlight === 0 &&
+    hlsManager.getActiveCount() === 0 &&
+    p2pRegistry.size() === 0 &&
+    Date.now() - lastUsedAt > 30 * 60 * 1000,
+  stop: gracefulShutdown,
+});
 
 process.on('SIGINT', () => gracefulShutdown(0));
 process.on('SIGTERM', () => gracefulShutdown(0));

@@ -17,8 +17,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("Motor local de streaming (P2P, HTTP y FFmpeg) para Notflix Web")]
 [assembly: AssemblyProduct("Notflix Server")]
 [assembly: AssemblyCompany("Notflix")]
-[assembly: AssemblyVersion("1.2.5.0")]
-[assembly: AssemblyFileVersion("1.2.5.0")]
+[assembly: AssemblyVersion("1.2.6.0")]
+[assembly: AssemblyFileVersion("1.2.6.0")]
 
 namespace NotflixServer
 {
@@ -131,6 +131,7 @@ namespace NotflixServer
 
             try
             {
+                ServerTrayContext tray;
                 bool createdNew;
                 using (var mutex = new Mutex(true, mutexName, out createdNew))
                 {
@@ -157,8 +158,11 @@ namespace NotflixServer
 
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    Application.Run(new ServerTrayContext(baseDir, dataDir, cfg, showEventName));
+                    tray = new ServerTrayContext(baseDir, dataDir, cfg, showEventName);
+                    Application.Run(tray);
                 }
+                // Out of the mutex: the new version needs it
+                tray.InstallPendingUpdate();
             }
             catch (Exception ex)
             {
@@ -450,6 +454,13 @@ namespace NotflixServer
             private bool _syncingStartupUi;
             private int _restartCount;
 
+            // Same value as UPDATE_EXIT_CODE in server/selfUpdate.js
+            private const int UpdateExitCode = 75;
+            private readonly string _updateDir;
+            private string _updateFile;
+            private string _updateVersion;
+            private string _updateArgs;
+
             private int S(int px)
             {
                 return (int)Math.Round(px * _dpiScale);
@@ -459,6 +470,7 @@ namespace NotflixServer
             {
                 _baseDir = baseDir;
                 _dataDir = dataDir;
+                _updateDir = Path.Combine(dataDir, "update");
                 _runtimeDir = baseDir;
                 _cfg = cfg;
                 _localUrl = "http://127.0.0.1:" + _cfg.Port;
@@ -686,6 +698,7 @@ namespace NotflixServer
                     ShowStatusWindow();
                 }
 
+                DeletePreviousExe();
                 PrepareRuntimeAndStart();
             }
 
@@ -1084,6 +1097,12 @@ namespace NotflixServer
                     psi.EnvironmentVariables["PATH"] = _runtimeDir.TrimEnd('\\') + ";" + currentPath;
                     psi.EnvironmentVariables["PORT"] = _cfg.Port.ToString();
                     psi.EnvironmentVariables["NOTFLIX_SERVICE_MODE"] = "1";
+                    if (_runtimeDir != _baseDir)
+                    {
+                        // Only the single-file EXE can be replaced by a newer one
+                        psi.EnvironmentVariables["NOTFLIX_UPDATE_TARGET"] = "win-x64";
+                        psi.EnvironmentVariables["NOTFLIX_UPDATE_DIR"] = _updateDir;
+                    }
                     if (!string.IsNullOrEmpty(_cfg.AllowedOrigins))
                     {
                         psi.EnvironmentVariables["ALLOWED_ORIGINS"] = _cfg.AllowedOrigins;
@@ -1101,6 +1120,11 @@ namespace NotflixServer
                             {
                                 if (_stopping || _engineProc != proc) return;
                                 Log("Engine exited with code " + proc.ExitCode);
+                                if (proc.ExitCode == UpdateExitCode && ReadPendingUpdate())
+                                {
+                                    ExitService();
+                                    return;
+                                }
                                 SetStatusUi(
                                     "error",
                                     "● Detenido",
@@ -1150,6 +1174,119 @@ namespace NotflixServer
                     SetStatusUi("error", "● Error", "Notflix Server — Error al iniciar", "● Error al iniciar motor", "Error", "Error", "—");
                     Log("EXCEPTION starting engine: " + ex.Message);
                 }
+            }
+
+            private bool ReadPendingUpdate()
+            {
+                try
+                {
+                    string version = ExtractJsonString(File.ReadAllText(Path.Combine(_updateDir, "update.json")), "version");
+                    string file = Path.Combine(_updateDir, "Notflix-Server-win-x64.exe");
+                    if (string.IsNullOrEmpty(version) || !File.Exists(file)) return false;
+                    _updateVersion = version;
+                    _updateFile = file;
+                    _updateArgs = _window.Visible ? "" : "--background";
+                    return true;
+                }
+                catch { return false; }
+            }
+
+            private string RunningVersion()
+            {
+                try
+                {
+                    var req = (HttpWebRequest)WebRequest.Create(_healthUrl);
+                    req.Proxy = null;
+                    req.Timeout = 1800;
+                    using (var res = (HttpWebResponse)req.GetResponse())
+                    using (var reader = new StreamReader(res.GetResponseStream()))
+                    {
+                        return ExtractJsonString(reader.ReadToEnd(), "version");
+                    }
+                }
+                catch { return null; }
+            }
+
+            private static Process StartExe(string exe, string args)
+            {
+                return Process.Start(new ProcessStartInfo { FileName = exe, Arguments = args, UseShellExecute = false });
+            }
+
+            /// <summary>
+            /// Replaces this EXE (Windows lets a running one be renamed), starts the new version and stays
+            /// until its engine answers. If it never does, the previous EXE goes back to its place.
+            /// </summary>
+            public void InstallPendingUpdate()
+            {
+                if (_updateFile == null) return;
+                string exe = Application.ExecutablePath;
+                string old = exe + ".old";
+                string fresh = exe + ".new";
+                bool moved = false;
+                Process started = null;
+                try
+                {
+                    File.Copy(_updateFile, fresh, true);
+                    File.Delete(old);
+                    File.Move(exe, old);
+                    moved = true;
+                    File.Move(fresh, exe);
+                    started = StartExe(exe, _updateArgs);
+                    // The first start unpacks the engine, which is slow on old disks
+                    DateTime limit = DateTime.UtcNow.AddMinutes(10);
+                    while (DateTime.UtcNow < limit)
+                    {
+                        if (RunningVersion() == _updateVersion)
+                        {
+                            Log("Updated to " + _updateVersion);
+                            return;
+                        }
+                        if (started.HasExited)
+                        {
+                            if (started.ExitCode == 0) return; // The user closed it
+                            break;
+                        }
+                        Thread.Sleep(1000);
+                    }
+                    Log("Version " + _updateVersion + " does not start; going back");
+                }
+                catch (Exception ex)
+                {
+                    Log("Update to " + _updateVersion + " failed: " + ex.Message);
+                }
+
+                try { File.WriteAllText(Path.Combine(_updateDir, "failed.txt"), _updateVersion); } catch { }
+                try { if (started != null && !started.HasExited) { started.Kill(); started.WaitForExit(5000); } } catch { }
+                try { File.Delete(fresh); } catch { }
+                for (int i = 0; moved && i < 20; i++)
+                {
+                    try
+                    {
+                        File.Delete(exe);
+                        File.Move(old, exe);
+                        moved = false;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("Restoring the previous version: " + ex.Message);
+                        Thread.Sleep(500);
+                    }
+                }
+                StartExe(moved ? old : exe, _updateArgs);
+            }
+
+            /// <summary>The previous EXE cannot be deleted while it still watches this one start.</summary>
+            private static void DeletePreviousExe()
+            {
+                string old = Application.ExecutablePath + ".old";
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    for (int i = 0; i < 150 && File.Exists(old); i++)
+                    {
+                        try { File.Delete(old); }
+                        catch { Thread.Sleep(5000); }
+                    }
+                });
             }
 
             private static bool IsProcessAlive(int pid)
@@ -1299,6 +1436,13 @@ namespace NotflixServer
                 return m.Success ? m.Groups[1].Value : null;
             }
 
+            /// <summary>Restart and Quit dispose the engine process while a health check may still be using it.</summary>
+            private static bool HasEnded(Process proc)
+            {
+                try { return proc == null || proc.HasExited; }
+                catch (InvalidOperationException) { return true; }
+            }
+
             private void CheckHealthAsync()
             {
                 if (Interlocked.Exchange(ref _checking, 1) != 0) return;
@@ -1358,7 +1502,7 @@ namespace NotflixServer
                     }
                     catch
                     {
-                        if (proc == null || proc.HasExited)
+                        if (HasEnded(proc))
                         {
                             stateKind = "error";
                             badge = L("● Sin conexión", "● Offline");

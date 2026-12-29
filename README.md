@@ -15,6 +15,7 @@ This repository holds the downloads and the code they are built from. It is a te
 | Linux, ARM64 | `Notflix-Server-linux-arm64.tar.gz` |
 
 - The files aren't signed, so Windows and Mac will warn you the first time.
+- From version 1.2.6 it updates itself: it asks GitHub for a new version when it starts and every 6 hours, and installs it when nobody is using it.
 - Use Chrome, Edge, Brave or Firefox. Safari can't connect to Notflix Server.
 - With torrents, other people in the same torrent can see your IP address.
 - The Mac and Linux versions have only been through automatic tests so far.
@@ -30,6 +31,7 @@ Este repositorio guarda las descargas y el código con el que se hacen. Es una v
 **[Descargar la última versión](https://github.com/DaoeZ/notflix-server/releases/latest)** · [Cómo se instala](https://daoez.github.io/download/) · [Avisar de un fallo](https://www.reddit.com/r/NotflixTV/)
 
 - Los archivos no están firmados, así que Windows y Mac avisarán la primera vez.
+- Desde la versión 1.2.6 se actualiza solo: pregunta a GitHub si hay una versión nueva al abrirse y cada 6 horas, y la instala cuando nadie lo usa.
 - Usa Chrome, Edge, Brave o Firefox. Safari no puede conectar con Notflix Server.
 - Con torrents, otras personas del mismo torrent pueden ver tu dirección IP.
 - Las versiones de Mac y Linux solo han pasado pruebas automáticas.

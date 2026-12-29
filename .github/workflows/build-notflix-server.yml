@@ -150,6 +150,9 @@ jobs:
           cd ..
           ls -lh "Notflix-Server-${{ matrix.target }}.zip"
           shasum -a 256 "Notflix-Server-${{ matrix.target }}.zip" > "Notflix-Server-${{ matrix.target }}.sha256"
+      - name: Self-update test (${{ matrix.target }})
+        if: ${{ matrix.target == 'macos-arm64' }}
+        run: bash scripts/self-update-lab.sh ${{ matrix.target }} "dist-service/Notflix-Server-${{ matrix.target }}.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: notflix-server-${{ matrix.target }}
@@ -228,6 +231,9 @@ jobs:
           tar -czf "Notflix-Server-${{ matrix.target }}.tar.gz" "NotflixServer-${{ matrix.target }}"
           ls -lh "Notflix-Server-${{ matrix.target }}.tar.gz"
           sha256sum "Notflix-Server-${{ matrix.target }}.tar.gz" > "Notflix-Server-${{ matrix.target }}.sha256"
+      - name: Self-update test (${{ matrix.target }})
+        if: ${{ matrix.target == 'linux-x64' }}
+        run: bash scripts/self-update-lab.sh ${{ matrix.target }} "dist-service/Notflix-Server-${{ matrix.target }}.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: notflix-server-${{ matrix.target }}
