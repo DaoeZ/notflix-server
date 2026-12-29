@@ -135,6 +135,7 @@ namespace NotflixServer
                 bool createdNew;
                 using (var mutex = new Mutex(true, mutexName, out createdNew))
                 {
+                    FollowStartupPath(!createdNew);
                     if (!createdNew)
                     {
                         try
@@ -182,6 +183,38 @@ namespace NotflixServer
                     MessageBoxIcon.Error
                 );
             }
+        }
+
+        private static string StartupCommand()
+        {
+            return "\"" + Application.ExecutablePath + "\" --background";
+        }
+
+        private static Version FileVersion(string path)
+        {
+            FileVersionInfo v = FileVersionInfo.GetVersionInfo(path);
+            return new Version(v.FileMajorPart, v.FileMinorPart, v.FileBuildPart);
+        }
+
+        /// <summary>
+        /// If "Start with Windows" is on, it follows the EXE the user opens, which may be a newer download in
+        /// another folder. While another copy is running, only a newer one takes over the next start.
+        /// </summary>
+        private static void FollowStartupPath(bool alreadyRunning)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunRegKey, true))
+                {
+                    string saved = key == null ? null : key.GetValue(AppId) as string;
+                    if (saved == null) return;
+                    string savedExe = saved.Split('"')[saved.StartsWith("\"") ? 1 : 0];
+                    if (alreadyRunning && File.Exists(savedExe) &&
+                        FileVersion(savedExe) >= FileVersion(Application.ExecutablePath)) return;
+                    key.SetValue(AppId, StartupCommand());
+                }
+            }
+            catch { }
         }
 
         /// <summary>
@@ -1626,7 +1659,7 @@ namespace NotflixServer
                         {
                             // Clean up legacy NotflixService autostart key so it never duplicates
                             key.DeleteValue(LegacyAppId, false);
-                            if (enable) key.SetValue(AppId, "\"" + Application.ExecutablePath + "\" --background");
+                            if (enable) key.SetValue(AppId, StartupCommand());
                             else key.DeleteValue(AppId, false);
                         }
                     }
