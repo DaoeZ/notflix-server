@@ -1176,6 +1176,7 @@ export function createHlsSessionManager({
     highBitDepth = false,
     useTonemap = true,
     fragmented = false,
+    surround = false,
     playlistPath,
     segmentPattern,
   }) {
@@ -1237,8 +1238,10 @@ export function createHlsSessionManager({
     args.push(
       '-flush_packets', '1',
       '-c:a', 'aac',
-      '-ac', '2',
-      '-b:a', '192k',
+      // aformat keeps mono and stereo sources as they are and folds 7.1 into 5.1
+      ...(surround
+        ? ['-af', 'aformat=channel_layouts=5.1|stereo|mono', '-b:a', '384k']
+        : ['-ac', '2', '-b:a', '192k']),
       '-ar', '48000',
       '-max_muxing_queue_size', '1024',
       '-f', 'hls',
@@ -1295,6 +1298,7 @@ export function createHlsSessionManager({
     generation,
     fastCopy = false, // the player can start H.264 copies from fragments cut by time
     copyHevc = false, // the player decodes this HEVC in hardware
+    surround = false, // the player's sound output has 5.1 or more
     signal,
   }) {
     reapIdleSessions();
@@ -1430,6 +1434,7 @@ export function createHlsSessionManager({
           highBitDepth,
           useTonemap: tonemapFlag,
           fragmented,
+          surround,
           playlistPath,
           segmentPattern,
         });

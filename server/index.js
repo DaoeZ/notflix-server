@@ -361,7 +361,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     appName: 'Notflix Server',
-    version: '1.2.4',
+    version: '1.2.5',
     engine: 'notflix-local',
     platform: process.platform,
     arch: process.arch,
@@ -1300,6 +1300,7 @@ app.post('/api/media/hls/start', async (req, res) => {
     generation,
     fastCopy,
     copyHevc,
+    surround,
   } = req.body || {};
 
   if (!url || typeof url !== 'string') return res.status(400).json({ error: 'Missing url' });
@@ -1332,6 +1333,7 @@ app.post('/api/media/hls/start', async (req, res) => {
     generation,
     fastCopy: fastCopy === true,
     copyHevc: copyHevc === true,
+    surround: surround === true,
     signal: abortCtrl.signal,
   });
 

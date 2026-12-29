@@ -154,9 +154,9 @@ async function buildMacosBundle(opts) {
   <key>CFBundleIdentifier</key>
   <string>app.daoez.notflix.server</string>
   <key>CFBundleVersion</key>
-  <string>1.2.4</string>
+  <string>1.2.5</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.4</string>
+  <string>1.2.5</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleExecutable</key>

@@ -17,8 +17,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("Motor local de streaming (P2P, HTTP y FFmpeg) para Notflix Web")]
 [assembly: AssemblyProduct("Notflix Server")]
 [assembly: AssemblyCompany("Notflix")]
-[assembly: AssemblyVersion("1.2.4.0")]
-[assembly: AssemblyFileVersion("1.2.4.0")]
+[assembly: AssemblyVersion("1.2.5.0")]
+[assembly: AssemblyFileVersion("1.2.5.0")]
 
 namespace NotflixServer
 {
